@@ -2,52 +2,73 @@
 
 ## Autorid
 
-- Eesnimi Perenimi
+- Kevin Sepp
 
 ## Failid
 
 - `seed.js` – loob andmebaasi `ecommerce`, kollektsiooni `products` ja lisab 20 toodet (`insertOne` ja `insertMany`).
 - `queries.js` – 12 päringut ülesannete numbritega.
+- `docker-compose.yml` – MongoDB käivitamine Docker Compose'iga (valikuline).
 
 Andmetüübid: String (`name`), Number (`price`), Boolean (`inStock`), Array (`tags`, `colors`, `sizes`, `genres`), Object (`specs`), Date (`addedAt`), ObjectId (`_id` ja `supplierId`).
 
 ## Käivitamise juhis
 
-1. Käivita MongoDB Dockeris:
+Vaja on Dockerit ja Gitit. Kui Docker nõuab õigusi, pane käskude ette `sudo`.
+
+1. Klooni repositoorium ja mine kausta:
+
+```
+git clone https://github.com/kevinsepp63-svg/mitterelatsioonilised-andmebaasisusteemid-mongodb.git
+cd mitterelatsioonilised-andmebaasisusteemid-mongodb
+```
+
+2. Käivita MongoDB Dockeris:
 
 ```
 docker run -d --name mongodb -p 27017:27017 mongo
 ```
 
-2. Klooni repositoorium ja mine kausta:
-
-```
-git clone <repositooriumi-link>
-cd <kausta-nimi>
-```
-
-3. Sisesta andmed (kui `mongosh` on arvutisse installitud):
-
-```
-mongosh --file seed.js
-```
-
-4. Käivita päringud:
-
-```
-mongosh --file queries.js
-```
-
-Kui `mongosh` pole arvutis, kasuta konteineri sisest:
+3. Kopeeri failid konteinerisse:
 
 ```
 docker cp seed.js mongodb:/seed.js
 docker cp queries.js mongodb:/queries.js
+```
+
+4. Sisesta andmed (lõpus peab olema rida `Tooteid kokku: 20`):
+
+```
 docker exec mongodb mongosh --file /seed.js
+```
+
+5. Käivita päringud:
+
+```
 docker exec mongodb mongosh --file /queries.js
 ```
 
-`seed.js` kustutab kollektsiooni enne lisamist, seega seda võib käivitada mitu korda. Päringud 10–12 muudavad andmeid, et algseisu taastada, käivita `seed.js` uuesti.
+6. Käsurea avamiseks katsete tegemiseks:
+
+```
+docker exec -it mongodb mongosh
+```
+
+7. Konteineri peatamine ja kustutamine:
+
+```
+docker rm -f mongodb
+```
+
+`seed.js` kustutab kollektsiooni enne lisamist, seega seda võib käivitada mitu korda. Päringud 10–12 muudavad andmeid, algseisu taastamiseks käivita `seed.js` uuesti.
+
+Docker Compose'iga saab sammud 2 ja 3 asendada ühe käsuga, sest fail ühendab `seed.js` ja `queries.js` konteineriga:
+
+```
+docker compose up -d
+docker compose exec mongodb mongosh --file /seed.js
+docker compose exec mongodb mongosh --file /queries.js
+```
 
 Graafiliseks vaatamiseks ühenda Compass aadressiga `mongodb://localhost:27017`.
 
@@ -56,7 +77,7 @@ Graafiliseks vaatamiseks ühenda Compass aadressiga `mongodb://localhost:27017`.
 Katsed tehakse eraldi kollektsioonis `test_products`:
 
 ```
-mongosh
+docker exec -it mongodb mongosh
 use ecommerce
 ```
 
