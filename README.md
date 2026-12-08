@@ -1,138 +1,240 @@
 # E-poe tooted MongoDB-s
 
-## Autorid
+See väike projekt demonstreerib MongoDB põhikontseptsioone: andmebaasi, kollektsiooni, dokumente, BSON-andmetüüpe, püsivat Docker-mahtu, päringuid, uuendusi ja kustutusi.
+
+## Autor
 
 - Kevin Sepp
 
-## Failid
+## Projekti eesmärk
 
-- `seed.js` – loob andmebaasi `ecommerce`, kollektsiooni `products` ja lisab 20 toodet (`insertOne` ja `insertMany`).
-- `queries.js` – 12 päringut ülesannete numbritega.
-- `docker-compose.yml` – MongoDB käivitamine Docker Compose'iga (valikuline).
+Loodakse andmebaas `ecommerce` ning kollektsioon `products`, milles on 20 kategooriatesse kuuluvat toodet:
 
-Andmetüübid: String (`name`), Number (`price`), Boolean (`inStock`), Array (`tags`, `colors`, `sizes`, `genres`), Object (`specs`), Date (`addedAt`), ObjectId (`_id` ja `supplierId`).
+- sülearvutid;
+- telefonid;
+- riided;
+- raamatud.
 
-## Käivitamise juhis
+Dokumentidel on sarnane põhiinfo, kuid erinevate toodete lisaväljad võivad erineda. Näiteks sülearvutil on `specs.ramGB`, riietel `sizes` ja raamatutel `author` ning `genres`.
 
-Vaja on Dockerit ja Gitit. Kui Docker nõuab õigusi, pane käskude ette `sudo`.
+## Projekti failid
 
-1. Klooni repositoorium ja mine kausta:
+| Fail | Kirjeldus |
+| --- | --- |
+| `seed.js` | Kustutab olemasoleva `products`-kollektsiooni sisu ja lisab 20 algandmetega toodet. Skript on korduvkäivitatav. |
+| `queries.js` | Sisaldab 12 MongoDB-päringut, muudatust ja kustutamist. |
+| `docker-compose.yml` | Käivitab MongoDB konteineri ja loob andmete säilitamiseks nimetatud mahu. |
+| `README.md` | Projekti kirjeldus, käivitamise juhised ja uurimisküsimuste vastused. |
 
+## Kasutatavad andmetüübid
+
+| Tüüp | Näide |
+| --- | --- |
+| String | `name`, `category`, `author` |
+| Number | `price`, `specs.ramGB`, `pages` |
+| Boolean | `inStock` |
+| Array | `tags`, `colors`, `sizes`, `genres` |
+| Object | `specs` |
+| Date | `addedAt` |
+| ObjectId | `_id`, `supplierId` |
+
+Näidis-dokument:
+
+```javascript
+{
+  name: "Lenovo ThinkPad E14",
+  category: "laptop",
+  price: 799,
+  inStock: true,
+  addedAt: ISODate("2026-01-10T00:00:00Z"),
+  supplierId: ObjectId("..."),
+  specs: {
+    cpu: "Intel Core i5",
+    ramGB: 16,
+    storageGB: 512
+  },
+  tags: ["business", "windows"]
+}
 ```
+
+## Eeldused
+
+Vajalikud on:
+
+- Docker;
+- Docker Compose;
+- terminal/PowerShell;
+- MongoDB Shell (`mongosh`) konteineri sees.
+
+MongoDB ei pea olema arvutisse eraldi paigaldatud.
+
+## Käivitamine Docker Compose'iga
+
+1. Klooni projekt ja liigu projekti kausta:
+
+```bash
 git clone https://github.com/kevinsepp63-svg/mitterelatsioonilised-andmebaasisusteemid-mongodb.git
 cd mitterelatsioonilised-andmebaasisusteemid-mongodb
 ```
 
-2. Käivita MongoDB Dockeris:
+2. Käivita MongoDB:
 
+```bash
+docker compose up -d
 ```
+
+3. Kontrolli, et konteiner töötab:
+
+```bash
+docker compose ps
+```
+
+4. Lisa algandmed:
+
+```bash
+docker compose exec mongodb mongosh /app/seed.js
+```
+
+Käsu lõpus peaks kuvatama:
+
+```text
+Tooteid kokku: 20
+```
+
+5. Käivita kõik 12 demonstratsioonipäringut:
+
+```bash
+docker compose exec mongodb mongosh /app/queries.js
+```
+
+## Käivitamine ilma Docker Compose'ita
+
+Loo konteiner ja kopeeri projekti skriptid konteineri sisse:
+
+```bash
 docker run -d --name mongodb -p 27017:27017 mongo
-```
-
-3. Kopeeri failid konteinerisse:
-
-```
 docker cp seed.js mongodb:/seed.js
 docker cp queries.js mongodb:/queries.js
-```
 
-4. Sisesta andmed (lõpus peab olema rida `Tooteid kokku: 20`):
-
-```
 docker exec mongodb mongosh --file /seed.js
-```
-
-5. Käivita päringud:
-
-```
 docker exec mongodb mongosh --file /queries.js
 ```
 
-6. Käsurea avamiseks katsete tegemiseks:
+## Interaktiivne kasutamine
 
-```
-docker exec -it mongodb mongosh
-```
-
-7. Konteineri peatamine ja kustutamine:
-
-```
-docker rm -f mongodb
+```bash
+docker compose exec mongodb mongosh
 ```
 
-`seed.js` kustutab kollektsiooni enne lisamist, seega seda võib käivitada mitu korda. Päringud 10–12 muudavad andmeid, algseisu taastamiseks käivita `seed.js` uuesti.
+Seejärel MongoDB Shellis:
 
-Docker Compose'iga saab sammud 2 ja 3 asendada ühe käsuga, sest fail ühendab `seed.js` ja `queries.js` konteineriga:
-
-```
-docker compose up -d
-docker compose exec mongodb mongosh --file /seed.js
-docker compose exec mongodb mongosh --file /queries.js
-```
-
-Graafiliseks vaatamiseks ühenda Compass aadressiga `mongodb://localhost:27017`.
-
-## Katsed
-
-Katsed tehakse eraldi kollektsioonis `test_products`:
-
-```
-docker exec -it mongodb mongosh
+```javascript
 use ecommerce
+db.products.countDocuments()
+db.products.find({ category: "laptop" }).pretty()
+db.products.find({ price: { $gte: 50, $lte: 500 } })
 ```
 
-### 1. Toode ilma nimeta
+## Päringud
 
+Fail `queries.js` sisaldab järgmisi toiminguid:
+
+1. kõikide toodete kuvamine;
+2. sülearvutite filtreerimine;
+3. hind suurem kui 100;
+4. hind vahemikus 50–500;
+5. laos olevate toodete otsimine;
+6. sorteerimine hinna järgi kasvavalt;
+7. viie kõige kallima toote otsimine;
+8. sülearvutid, millel on vähemalt 16 GB muutmälu;
+9. ainult nimede ja hindade kuvamine;
+10. Acer Aspire 3 hinna muutmine;
+11. kõigi riiete müügiväliselt märkimine;
+12. Nokia G42 kustutamine.
+
+Päringute 10–12 toimingud muudavad andmeid:
+
+- Acer Aspire 3 hind muutub väärtuseks 379;
+- kõik riided saavad `inStock: false`;
+- Nokia G42 kustutatakse.
+
+Algseis taastamiseks käivita uuesti:
+
+```bash
+docker compose exec mongodb mongosh /app/seed.js
 ```
+
+## MongoDB Compass
+
+GitHubi MongoDB Compassiga ühendamiseks kasuta ühenduse URL-i:
+
+```text
+mongodb://localhost:27017
+```
+
+Vali andmebaas `ecommerce` ja seejärel kollektsioon `products`.
+
+## Schemaless-i katsed
+
+MongoDB ei sea dokumendile andmetüübi- või väljanõudeid, kui kollektsioonil pole valideerimisreeglit. Katsed saavad olema eraldi kollektsioonis `test_products`.
+
+1. Toode ilma `name` väljata:
+
+```javascript
 db.test_products.insertOne({ category: "book", price: 10 })
 ```
 
-Tulemus: lisati edukalt. MongoDB on schemaless ja ei nõua ühtegi välja, kui valideerimist pole seadistatud.
+Lisamine õnnestub.
 
-### 2. Hind tekstina
+2. Hind tekstina:
 
-```
+```javascript
 db.test_products.insertOne({ name: "Test", price: "kakskümmend" })
 ```
 
-Tulemus: lisati edukalt, väli salvestati Stringina. MongoDB ei kontrolli andmetüüpi, kui reegleid pole. Probleem tekib päringutes: `{ price: { $gt: 100 } }` ei leia tekstina salvestatud hindu ja sorteerimine segab tüübid.
+Lisamine õnnestub, kuid `price` on salvestatud stringina. Arvupõhine filtreerimine ja sorteerimine ei tööta oodatult.
 
-### 3. Tühi dokument
+3. Tühi dokument:
 
-```
+```javascript
 db.test_products.insertOne({})
 ```
 
-Tulemus: lisati edukalt. MongoDB lisab dokumendile ise `_id` välja ja sellest piisab.
+Lisamine õnnestub. MongoDB genereerib dokumendile `_id` väärtuse.
 
-### 4. Kaks sama `_id`-ga dokumenti
+4. Kaks sama `_id` väärtusega dokumenti:
 
-```
+```javascript
 db.test_products.insertOne({ _id: 1, name: "A" })
 db.test_products.insertOne({ _id: 1, name: "B" })
 ```
 
-Tulemus: esimene õnnestus, teine andis vea `E11000 duplicate key error`. `_id` peab kollektsioonis olema unikaalne, selleks on `_id` väljal automaatselt unikaalne indeks.
+Esimene lisamine õnnestub, teine annab veateate `E11000 duplicate key error`, sest `_id` peab kollektsioonis olema unikaalne.
 
-### 5. Uue välja lisamine olemasolevale tootele
+5. Uue välja lisamine:
 
+```javascript
+db.test_products.updateOne(
+  { _id: 1 },
+  { $set: { color: "red" } }
+)
 ```
-db.test_products.updateOne({ _id: 1 }, { $set: { color: "red" } })
-```
 
-Tulemus: õnnestus. Dokumendi struktuur on paindlik ja väljad võivad dokumentiti erineda.
+Lisavälja lisamine õnnestub. Sama kollektsiooni dokumentid võivad omada erinevaid välju.
 
-### 6. Negatiivse hinnaga toode
+6. Negatiivse hinnaga toode:
 
-```
+```javascript
 db.test_products.insertOne({ name: "Test", price: -50 })
 ```
 
-Tulemus: lisati edukalt. MongoDB ei tea, et hind ei tohi olla negatiivne, kui seda reeglina ei määra.
+Lisamine õnnestub, kui kollektsioonil pole kehtivaid minimaalse hinna reegleid.
 
-### Katse valideerimisega
+## Valideerimise katse
 
-```
+Valideerimise lisamiseks loome kollektsiooni `test_validated`:
+
+```javascript
 db.createCollection("test_validated", {
   validator: {
     $jsonSchema: {
@@ -145,7 +247,11 @@ db.createCollection("test_validated", {
     }
   }
 })
+```
 
+Katseandmed:
+
+```javascript
 db.test_validated.insertOne({ price: 10 })
 db.test_validated.insertOne({ name: "Test", price: "kakskümmend" })
 db.test_validated.insertOne({})
@@ -153,30 +259,71 @@ db.test_validated.insertOne({ name: "Test", price: -50 })
 db.test_validated.insertOne({ name: "Test", price: 50 })
 ```
 
-Tulemus: esimesed neli (nimeta, hind tekstina, tühi dokument, negatiivne hind) annavad vea `Document failed validation`, viimane (korrektne) õnnestub. Duplikaat `_id` ja uue välja lisamine käituvad nagu enne.
+Neli esimest dokumenti ei läbi valideerimist ja viimane dokument lisatakse edukalt:
+
+- `name` on kohustuslik;
+- `price` on kohustuslik;
+- `name` peab olema string;
+- `price` peab olema arv;
+- `price` peab olema vähemalt 0.
 
 ## Uurimisküsimused
 
-### 1. Mis on database, collection ja document?
+### Mis vahe on andmebaasil, kollektsioonil ja dokumendil?
 
-Database (andmebaas) on kollektsioonide kogum, antud töös `ecommerce`. Collection (kollektsioon) on dokumentide grupp, sarnane tabeliga, antud töös `products`. Document (dokument) on üks kirje JSON-i sarnases vormingus, väljade ja väärtuste kogum, näiteks üks toode.
+- **Andmebaas** on kollektsioonide kogum. Selle projekti andmebaas on `ecommerce`.
+- **Kollektsioon** on dokumentide grupp. Relatsioonilise andmebaasi tabeli sarnane kogum on `products`.
+- **Dokument** on üks JSON-il või BSON-il põhinev kirje. Üks dokument kirjeldab üht toodet.
 
-### 2. Mis vahe on JSON-il ja BSON-il?
+### Mis vahe on JSON-il ja BSON-il?
 
-JSON on tekstipõhine vorming, mida inimene saab lugeda. BSON (Binary JSON) on selle binaarne versioon, milles MongoDB andmeid salvestab. BSON toetab rohkem andmetüüpe (Date, ObjectId, Int32, Int64, Decimal128, binaarandmed), JSON-il on vaid string, number, boolean, array, object ja null. BSON on arvutile kiirem töödelda.
+JSON on inimloetav tekstivorming. BSON on MongoDB-s kasutatav binaarne andmevorming, mis võimaldab kiiremat töötlemist ning toetab lisatüüpe, nagu `Date`, `ObjectId`, `Int32`, `Int64` ja `Decimal128`.
 
-### 3. Milleks kasutatakse `_id` välja?
+### Milleks kasutatakse `_id` välja?
 
-`_id` on dokumendi unikaalne identifikaator, igal dokumendil peab see olema. Kui seda ise ei anta, genereerib MongoDB `ObjectId` tüüpi väärtuse. Selle järgi saab dokumenti kiiresti leida ja see tagab, et kahte sama `_id`-ga dokumenti ühes kollektsioonis ei ole.
+`_id` on dokumendi unikaalne identifikaator. Kui kasutaja seda ei sisesta, genereerib MongoDB väärtuse tüübiga `ObjectId`. `_id` peab kollektsioonis olema unikaalne ja selle järgi saab dokumenti kiiresti leida.
 
-### 4. Kas dokumentidel peavad olema samad väljad?
+### Kas dokumentidel peavad olema samad väljad?
 
-Ei pea. Sama kollektsiooni dokumentidel võivad olla erinevad väljad (sülearvutil `specs.ramGB`, raamatul `author`). Vajadusel saab samade väljade nõude seada validatsiooniga.
+Ei. Sama kollektsiooni dokumentidel võivad väljad erineda. Näiteks arvutil on `specs`, kuid särgil on `sizes`. Vajaduse korral saab sarnasust sundida kollektsiooni `$jsonSchema`-valideerimisega.
 
-### 5. Kuidas lahendaksid sama ülesande relatsioonilises andmebaasis?
+### Kuidas lahendataks sama ülesanne relatsioonilises andmebaasis?
 
-Tehtaks tabelid, näiteks `products` (id, name, category, price, in_stock) ning kategooriapõhised tabelid `laptops`, `phones`, `clothing` ja `books`, mis viitavad tootele võõrvõtmega (`product_id`). Massiive (märksõnad, suurused, värvid) hoitaks eraldi tabelites seostega. Päringutes kasutataks `JOIN`-e. Struktuur on range, iga veerg peab olema eelnevalt kirjeldatud ja tüübid on kindlad. MongoDB-s on kõik üks dokument ja JOIN-e pole vaja.
+Loodaks näiteks tabelid `products`, `laptops`, `phones`, `clothing` ja `books`. Kategooriatabelid viitaksid tootele välisvõtmega `product_id`. Massiivsed väärtused, näiteks värvid, suurused ja žanrid, oleksid eraldi seose- või alamtabelites. Andmeid ühendataks `JOIN`-päringutega ja väljade ning andmetüüpide jaoks kehtiks kindel skeem.
 
-### 6. Kuidas saab MongoDB-s vigaste andmete sisestamist takistada?
+### Kuidas takistada vigaste andmete sisestamist?
 
-Kasutades kollektsioonil skeemi valideerimist (`$jsonSchema` validator), mis nõuab kohustuslikke välju, kontrollib tüüpe ja väärtuste piire (näiteks `price` peab olema number ja vähemalt 0). Lisaks saab unikaalsete väärtuste jaoks luua unikaalse indeksi (`createIndex({ isbn: 1 }, { unique: true })`). Vigane dokument lükatakse tagasi veaga `Document failed validation`.
+Kasuta kollektsiooni valideerimist. Näiteks `$jsonSchema` võib nõuda kohustuslikke välju, kontrollida väljade BSON-tüüpe ja piirata väärtusi:
+
+```javascript
+name: { bsonType: "string" }
+price: { bsonType: "number", minimum: 0 }
+```
+
+Unikaalsete äriväärtuste, näiteks ISBN-i või e-posti aadressi, jaoks saab lisada unikaalse indeksi:
+
+```javascript
+db.products.createIndex({ isbn: 1 }, { unique: true })
+```
+
+Valideerimisvea korral lükkab MongoDB vigase dokumendi tagasi veaga `Document failed validation`.
+
+## Andmete puhastamine ja konteineri kustutamine
+
+Peata ja eemalda konteinerid, kuid säilita andmed Docker mahu kaudu:
+
+```bash
+docker compose down
+```
+
+Kustuta konteinerid ja `products`-andmed sisaldav nimetatud maht:
+
+```bash
+docker compose down -v
+```
+
+Või eemalda eraldi käivitatud MongoDB konteiner:
+
+```bash
+docker rm -f mongodb
+```
