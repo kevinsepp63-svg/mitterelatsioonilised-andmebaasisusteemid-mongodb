@@ -1,0 +1,14 @@
+﻿
+services:
+  mongodb:
+    image: mongo:latest
+    container_name: ecommerce-mongodb
+    restart: always
+    ports:
+      - "27017:27017"
+    volumes:
+      - mongodb_data:/data/db
+      - ./:/app
+
+volumes:
+  mongodb_data:
